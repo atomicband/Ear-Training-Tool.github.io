@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-trae-theme="light"><head>
+  <meta charset="UTF-8">
+  <title>听音辨音 — 音符辨音练耳工具</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'PingFang SC','Microsoft YaHei',sans-serif;background:#111;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+
+    /* ── 菜单 ── */
+    .menu{height:40px;background:#111;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;border-bottom:1px solid #2a2a2a}
+    .menu::-webkit-scrollbar{height:0}
+    .menu ul{display:flex;list-style:none;padding:0 8px;gap:6px;white-space:nowrap;justify-content:center}
+    .menu li a{color:#4fc3f7;text-decoration:none;font-size:15px;font-weight:700;background:#1e1e1e;border-radius:14px;padding:5px 18px}
+    .menu li a.active{color:#fff;background:#1565c0}
+    body.help-mode .practice-view{display:none!important}
+    body.help-mode .overlay{display:none!important}
+    body.help-mode .toast{display:none!important}
+
+    /* ── 标题栏 ── */
+    .ques-bar{height:36px;background:#181818;color:#eee;font-size:13px;padding:0 12px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a2a2a}
+    .ques-bar .prog{font-size:12px;color:#888}
+
+    /* ── Piano Roll 区域 ── */
+    .roll-wrap{flex:1;display:flex;min-height:0;overflow:hidden;background:#111;position:relative}
+    /* 左侧迷你键盘 */
+    .roll-keys{width:52px;flex-shrink:0;position:relative;background:#1a1a1a;border-right:1px solid #333;overflow:hidden}
+    #keys-canvas{display:block}
+    /* 右侧滚动区 */
+    .roll-grid-wrap{flex:1;position:relative;overflow:hidden}
+    #roll-canvas{display:block;width:100%;height:100%}
+
+    /* ── 操作栏 ── */
+    .act-bar{height:56px;background:#181818;border-top:1px solid #2a2a2a;display:flex;align-items:center;justify-content:space-between;padding:0 14px;flex-shrink:0}
+    .act-bar .mid{display:flex;align-items:center;gap:8px}
+    .play-btn{width:44px;height:44px;border-radius:22px;background:#1565c0;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(21,101,192,.5);transition:background .15s;flex-shrink:0}
+    .play-btn svg{width:22px;height:22px;fill:#fff}
+    .play-btn.playing{background:#e65100}
+    .replay-btn{background:#222;border:1px solid #444;border-radius:14px;padding:5px 12px;font-size:12px;cursor:pointer;color:#ccc}
+    .replay-btn:active{background:#333}
+    .note-count-label,.tone-label{display:flex;align-items:center;gap:4px;color:#aaa;font-size:12px;white-space:nowrap}
+    .note-count-label select,.tone-label select{background:#222;color:#eee;border:1px solid #444;border-radius:12px;padding:4px 7px;font-size:12px;outline:none}
+    .record-btn{display:flex;align-items:center;gap:5px;background:#222;border:2px solid #555;border-radius:16px;padding:4px 11px;font-size:12px;cursor:pointer;color:#ccc;white-space:nowrap}
+    .rec-dot{width:8px;height:8px;border-radius:50%;background:#555;flex-shrink:0}
+    .record-btn.recording{border-color:#e53935;color:#e53935;animation:rec-pulse 1.2s infinite}
+    .record-btn.recording .rec-dot{background:#e53935}
+    @keyframes rec-pulse{0%,100%{box-shadow:0 0 0 0 rgba(229,57,53,.3)}50%{box-shadow:0 0 0 5px rgba(229,57,53,0)}}
+    .nav-btn{width:36px;height:36px;border-radius:18px;border:1px solid #444;background:#222;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .nav-btn svg{width:18px;height:18px;fill:#888}
+    .nav-btn.hidden{visibility:hidden}
+
+    /* ── 结果栏 ── */
+    .result-bar{height:32px;background:#181818;border-top:1px solid #2a2a2a;display:none;align-items:center;justify-content:center;gap:10px;flex-shrink:0}
+    .result-note{font-size:18px;font-weight:bold;color:#eee}
+    .result-icon{font-size:22px}
+
+    /* ── 钢琴键盘 ── */
+    .piano-wrap{height:160px;background:#181818;display:flex;align-items:flex-start;justify-content:center;overflow-x:auto;padding:12px 8px 6px;flex-shrink:0;border-top:1px solid #2a2a2a}
+    .piano-wrap::-webkit-scrollbar{height:4px}
+    .piano-wrap::-webkit-scrollbar-thumb{background:#444;border-radius:2px}
+    .piano{display:flex;user-select:none}
+    .key{flex-shrink:0;width:58px;height:138px;background:#f0f0f0;border:1px solid #aaa;border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:11px;color:#777;cursor:pointer;transition:background .08s,transform .06s;box-shadow:1px 3px 5px rgba(0,0,0,.5)}
+    .key:hover{background:#ddeeff}
+    .key:active{background:#bbddff;transform:translateY(2px)}
+    .key.kbd-active{background:#bbddff;transform:translateY(2px);box-shadow:0 0 14px rgba(79,195,247,.7)}
+    .key .kbd-label{display:block;margin-top:3px;font-size:10px;color:#1565c0;font-weight:700}
+    .key.correct{background:#69f0ae!important;box-shadow:0 0 14px rgba(0,230,118,.9)}
+    .key.wrong{background:#ff5252!important;box-shadow:0 0 14px rgba(255,82,82,.9)}
+    .key-do{color:#e53935;font-weight:700}
+
+    /* ── Toast ── */
+    .toast{position:fixed;top:58px;left:50%;transform:translateX(-50%);padding:12px 26px;border-radius:22px;font-size:20px;font-weight:bold;color:#fff;z-index:9000;opacity:0;transition:opacity .2s;pointer-events:none;white-space:normal;text-align:center;max-width:92vw;line-height:1.35}
+    .toast.correct-msg{background:#2e7d32}
+    .toast.wrong-msg{background:#c62828}
+    .toast.info-msg{background:#1565c0}
+    .toast.show{opacity:1}
+
+    /* ── 开始遮罩 ── */
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+    .overlay h2{color:#fff;font-size:20px}
+    .overlay p{color:#aaa;font-size:13px;text-align:center;max-width:260px;line-height:1.6}
+    .start-btn{background:#1565c0;color:#fff;border:none;border-radius:24px;padding:12px 40px;font-size:16px;cursor:pointer;box-shadow:0 4px 14px rgba(21,101,192,.5)}
+    .start-btn:active{transform:scale(.96)}
+
+    /* ── 帮助页 ── */
+    .help-page{display:none;flex:1;overflow-y:auto;background:#111;color:#ddd;padding:22px 18px 34px}
+    body.help-mode .help-page{display:block}
+    .help-card{max-width:760px;margin:0 auto;background:#181818;border:1px solid #2a2a2a;border-radius:18px;padding:22px;line-height:1.65}
+    .help-card h1{font-size:24px;color:#fff;margin-bottom:10px}
+    .help-card h2{font-size:18px;color:#4fc3f7;margin:22px 0 8px}
+    .help-card p{font-size:15px;color:#ccc;margin:6px 0}
+    .help-card ol,.help-card ul{padding-left:22px;margin:8px 0}
+    .help-card li{font-size:15px;color:#ddd;margin:6px 0}
+    .help-card code{background:#222;border:1px solid #333;border-radius:6px;padding:1px 6px;color:#fff;font-family:Consolas,monospace}
+    .help-note{background:#102333;border:1px solid #1e4f75;border-radius:12px;padding:10px 12px;margin-top:10px;color:#d9f2ff}
+  </style>
+<script>document.documentElement.setAttribute('data-trae-theme', "light");window.__TRAE_DISABLE_LEGACY_ADD_TO_CHAT__=true;</script><style data-trae-edit-ui="true" id="trae-previewer-tools-styles">:root,
+[data-trae-theme='dark'] {
+  --trae-bg-base-default: #171717;
+  --trae-bg-menu: #222427;
+  --trae-bg-overlay-l1: rgba(255, 255, 255, 0.04);
+  --trae-bg-overlay-l2: rgba(255, 255, 255, 0.08);
+  --trae-bg-overlay-l3: rgba(255, 255, 255, 0.12);
+  --trae-bg-overlay-l4: rgba(255, 255, 255, 0.16);
+  --trae-bg-invert: #f5f9fe;
+  --trae-bg-invert-hover: #e8ecf0;
+  --trae-bg-invert-active: #dce0e4;
+  --trae-bg-invert-disabled: rgba(224, 226, 242, 0.12);
+  --trae-border-l1: #e0e2f217;
+  --trae-border-l2: rgba(255, 255, 255, 0.12);
+  --trae-border-l3: rgba(255, 255, 255, 0.08);
+  --trae-border-neutral-l3: rgba(229, 229, 229, 0.20);
+  --trae-border-brand: #6a6fff;
+  --trae-text-default: #f5f9fe;
+  --trae-text-default-hover: #f5f9fe;
+  --trae-text-default-active: #f5f9fe;
+  --trae-text-secondary: rgba(245, 249, 254, 0.5);
+  --trae-text-tertiary: rgba(245, 249, 254, 0.4);
+  --trae-text-disabled: #666b75;
+  --trae-text-onaccent: #222427;
+  --trae-icon-default: #f5f9fe;
+  --trae-icon-secondary: rgba(245, 249, 254, 0.5);
+  --trae-icon-brand: #6a6fff;
+  --trae-icon-onaccent: #222427;
+  --trae-status-success: #22c55e;
+  --trae-status-primary: #3b82f6;
+  --trae-status-primary-default: #387bff;
+  --trae-status-primary-surface-l1: rgba(53, 121, 255, 0.18);
+  --trae-status-success-default: #33c192;
+  --trae-status-success-surface-l1: rgba(0, 165, 110, 0.18);
+  --trae-status-error-default: #f65a5a;
+  --trae-status-error-surface-l1: rgba(246, 70, 70, 0.18);
+  --trae-annotation-marker-bg: #4b3fe3;
+  --trae-annotation-marker-text: #ffffff;
+  --trae-annotation-region-border: var(--trae-status-primary-default);
+  --trae-annotation-rect-border: var(--trae-status-error-default);
+  --trae-annotation-arrow-anchor-bg: var(--trae-status-primary-default);
+  --trae-panel-shadow: 0px 6px 24px -1px rgba(0, 0, 0, 0.16);
+  --trae-floating-shadow: 0px 2px 8px 0px rgba(0, 0, 0, 0.2);
+  --trae-shadow-elevation-50: 0 1px 2px -1px rgba(0, 0, 0, 0.45);
+  --trae-tab-active-shadow: 0px 1px 2px -1px rgba(0, 0, 0, 0.16);
+}
+
+[data-trae-theme='light'] {
+  --trae-bg-base-default: #fafafa;
+  --trae-bg-menu: #ffffff;
+  --trae-bg-overlay-l1: rgba(0, 0, 0, 0.04);
+  --trae-bg-overlay-l2: rgba(0, 0, 0, 0.06);
+  --trae-bg-overlay-l3: rgba(0, 0, 0, 0.08);
+  --trae-bg-overlay-l4: rgba(0, 0, 0, 0.12);
+  --trae-bg-invert: #1f2328;
+  --trae-bg-invert-hover: #32383f;
+  --trae-bg-invert-active: #444d56;
+  --trae-bg-invert-disabled: rgba(115, 115, 115, 0.20);
+  --trae-border-l1: rgba(0, 0, 0, 0.1);
+  --trae-border-l2: rgba(0, 0, 0, 0.12);
+  --trae-border-l3: rgba(0, 0, 0, 0.08);
+  --trae-border-neutral-l3: rgba(115, 115, 115, 0.36);
+  --trae-border-brand: #4b3fe3;
+  --trae-text-default: #1f2328;
+  --trae-text-default-hover: #111214;
+  --trae-text-default-active: #111214;
+  --trae-text-secondary: rgba(31, 35, 40, 0.5);
+  --trae-text-tertiary: rgba(31, 35, 40, 0.4);
+  --trae-text-disabled: #a1a1a1;
+  --trae-text-onaccent: #ffffff;
+  --trae-icon-default: #1f2328;
+  --trae-icon-secondary: rgba(31, 35, 40, 0.5);
+  --trae-icon-brand: #4b3fe3;
+  --trae-icon-onaccent: #ffffff;
+  --trae-status-success: #22c55e;
+  --trae-status-primary: #3b82f6;
+  --trae-status-primary-default: #2f74ff;
+  --trae-status-primary-surface-l1: rgba(47, 116, 255, 0.12);
+  --trae-status-success-default: #15a877;
+  --trae-status-success-surface-l1: rgba(64, 176, 139, 0.12);
+  --trae-status-error-default: #e8463a;
+  --trae-status-error-surface-l1: rgba(232, 70, 58, 0.12);
+  --trae-annotation-marker-bg: #4b3fe3;
+  --trae-annotation-marker-text: #ffffff;
+  --trae-annotation-region-border: var(--trae-status-primary-default);
+  --trae-annotation-rect-border: var(--trae-status-error-default);
+  --trae-annotation-arrow-anchor-bg: var(--trae-status-primary-default);
+  --trae-panel-shadow: 0px 6px 24px -1px rgba(24, 24, 24, 0.06);
+  --trae-floating-shadow: 0px 2px 8px 0px rgba(24, 24, 24, 0.2);
+  --trae-shadow-elevation-50: 0 1px 2px -1px rgba(24, 24, 24, 0.08);
+  --trae-tab-active-shadow: 0px 1px 2px -1px rgba(24, 24, 24, 0.08);
+}
+
+@keyframes trae-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.trae-edit-mode-active body *:not([data-trae-edit-ui]):not([data-trae-edit-ui] *) {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+.trae-browser-inspect-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- 独立注入 CSS，无法访问 :root 变量 */
+  z-index: 1400; /* z-layer: fullscreen (1400) */
+  pointer-events: auto;
+  background: transparent;
+}
+
+.trae-browser-inspect-highlight-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- 独立注入 CSS，无法访问 :root 变量 */
+  z-index: 1401; /* above overlay */
+  display: none;
+}
+
+.trae-browser-inspect-highlight-tag {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  height: 18px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background-color: var(--trae-status-success-default);
+  color: var(--trae-text-onaccent);
+  font-size: 12px;
+  font-weight: 400;
+  display: none;
+  align-items: center;
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- 独立注入 CSS，无法访问 :root 变量 */
+  z-index: 1402; /* above highlight-box */
+}
+
+.trae-browser-inspect-highlight-box-show {
+  display: flex;
+}
+
+.trae-browser-inspect-highlight-tag.trae-browser-inspect-highlight-box-show {
+  display: none;
+}
+
+.trae-browser-inspect-select-button.trae-browser-inspect-highlight-box-show {
+  display: block !important;
+}
+
+.trae-browser-inspect-select-button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- 独立注入 CSS，无法访问 :root 变量 */
+  z-index: 1402; /* above overlay, must receive pointer events */
+}
+
+.trae-browser-inspect-select-highlight-box {
+  background: transparent !important;
+}
+
+.trae-browser-inspect-select-highlight-box .trae-browser-inspect-highlight-tag {
+  background-color: var(--trae-status-success-default);
+}
+
+.trae-add-to-chat-card {
+  display: block;
+  overflow: hidden;
+  background: var(--trae-bg-menu);
+  border: 1px solid var(--trae-border-l1);
+  border-radius: 8px;
+  box-shadow: var(--trae-floating-shadow);
+  transition:
+    width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.trae-add-to-chat-content {
+  position: relative;
+  width: max-content;
+}
+
+.trae-fade-exit {
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+
+.trae-fade-enter {
+  opacity: 1;
+  transition: opacity 0.2s ease-in;
+}
+
+.trae-buttons-view {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 4px;
+  background: transparent;
+}
+
+.trae-action-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.trae-action-button:hover {
+  background: var(--trae-bg-overlay-l2);
+}
+
+.trae-action-button:active {
+  background: var(--trae-bg-overlay-l3);
+}
+
+.trae-action-button:focus-visible {
+  outline: 2px solid var(--trae-status-primary);
+  outline-offset: 1px;
+}
+
+.trae-action-button-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--trae-icon-default);
+  flex-shrink: 0;
+}
+
+.trae-action-button-title {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--trae-text-default);
+  white-space: nowrap;
+}
+
+.trae-edit-toolbar-button-active {
+  background: var(--trae-status-primary-surface-l1) !important;
+  color: var(--trae-status-primary-default) !important;
+}
+
+.trae-edit-toolbar button[data-action='alignment-dropdown']:hover,
+.trae-edit-toolbar button[data-action='text-align-dropdown']:hover,
+.trae-edit-toolbar button[data-action='font-decrease']:hover,
+.trae-edit-toolbar button[data-action='font-increase']:hover,
+.trae-edit-toolbar button[data-action^='align-']:hover {
+  border-radius: 8px;
+  background: var(--bg-bg-overlay-l1, rgba(115, 115, 115, 0.08)) !important;
+}
+
+.trae-edit-toolbar button[data-action='alignment-dropdown']:active,
+.trae-edit-toolbar button[data-action='text-align-dropdown']:active,
+.trae-edit-toolbar button[data-action='font-decrease']:active,
+.trae-edit-toolbar button[data-action='font-increase']:active,
+.trae-edit-toolbar button[data-action^='align-']:active {
+  border-radius: 8px;
+  background: var(--bg-bg-overlay-l2, rgba(115, 115, 115, 0.12)) !important;
+}
+
+.trae-comment-input {
+  background: transparent;
+  color: var(--trae-text-default);
+  caret-color: var(--trae-text-default);
+}
+
+.trae-comment-input::placeholder {
+  color: var(--trae-text-tertiary);
+}
+
+.trae-edit-panel [data-trae-tooltip] {
+  position: relative;
+}
+
+.trae-edit-panel [data-trae-tooltip]::after {
+  content: attr(data-trae-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: var(--z-max, 9999);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bg-bg-invert, var(--trae-bg-invert));
+  color: var(--text-text-onaccent, var(--trae-text-onaccent));
+  box-shadow: var(--trae-floating-shadow);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.039px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-sizing: border-box;
+  opacity: 0;
+  transform: translateX(-50%);
+  visibility: hidden;
+}
+
+.trae-edit-panel [data-trae-tooltip]::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 5px);
+  z-index: var(--z-max, 9999);
+  width: 8px;
+  height: 4px;
+  background: var(--bg-bg-invert, var(--trae-bg-invert));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.trae-edit-panel [data-trae-tooltip]:hover::after,
+.trae-edit-panel [data-trae-tooltip]:focus-visible::after,
+.trae-edit-panel [data-trae-tooltip]:hover::before,
+.trae-edit-panel [data-trae-tooltip]:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+}
+
+.trae-comment-btn {
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.trae-comment-btn:disabled {
+  cursor: not-allowed;
+}
+
+.trae-comment-btn:focus-visible {
+  outline: 2px solid var(--trae-status-primary);
+  outline-offset: 1px;
+}
+
+.trae-comment-btn-primary {
+  background: var(--trae-bg-invert);
+  color: var(--trae-text-onaccent);
+}
+
+.trae-comment-btn-primary:hover:not(:disabled) {
+  background: var(--trae-bg-invert-hover);
+}
+
+.trae-comment-btn-primary:active:not(:disabled) {
+  background: var(--trae-bg-invert-active);
+}
+
+.trae-comment-btn-primary:disabled {
+  background: var(--trae-bg-invert-disabled);
+  color: var(--trae-text-disabled);
+}
+
+.trae-comment-btn-secondary {
+  background: var(--trae-bg-overlay-l2);
+  color: var(--trae-text-default);
+}
+
+.trae-comment-btn-secondary:hover:not(:disabled) {
+  background: var(--trae-bg-overlay-l3);
+}
+
+.trae-comment-btn-secondary:active:not(:disabled) {
+  background: var(--trae-bg-overlay-l4);
+}
+
+.trae-comment-btn-secondary:disabled {
+  background: var(--trae-bg-overlay-l2);
+  color: var(--trae-text-disabled);
+}
+
+.trae-comment-btn-text {
+  background: transparent;
+  color: var(--trae-text-default);
+}
+
+.trae-comment-btn-text:hover:not(:disabled) {
+  border-radius: 8px;
+  background: var(--bg-bg-overlay-l1, var(--trae-bg-overlay-l1));
+  color: var(--trae-text-default-hover);
+}
+
+.trae-comment-btn-text:active:not(:disabled) {
+  border-radius: 8px;
+  background: var(--trae-bg-overlay-l2);
+  color: var(--trae-text-default-active);
+}
+
+.trae-comment-btn-text:disabled {
+  background: transparent;
+  color: var(--trae-text-disabled);
+}
+
+.trae-marking-btn {
+  justify-content: center;
+}
+
+.trae-marking-btn:hover:not(:disabled) {
+  background: var(--trae-bg-overlay-l1) !important;
+}
+
+.trae-marking-btn:active:not(:disabled) {
+  background: var(--trae-bg-overlay-l2) !important;
+}
+
+.trae-marking-btn-active {
+  background: var(--trae-status-primary-surface-l1) !important;
+  color: var(--trae-status-primary-default) !important;
+}
+
+.trae-marking-btn:disabled {
+  color: var(--trae-text-disabled) !important;
+  cursor: not-allowed !important;
+}
+
+.trae-action-button-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--trae-icon-secondary);
+  flex-shrink: 0;
+}
+
+.trae-shortcut-container {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.trae-shortcut-key {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 12px;
+  color: var(--trae-icon-secondary);
+}
+
+.trae-add-to-chat-divider {
+  width: 2px;
+  height: 12px;
+  padding: 0 6px;
+  box-sizing: content-box;
+  background-clip: content-box;
+  background-color: var(--trae-border-l2);
+  flex-shrink: 0;
+}
+
+.trae-editor-view {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  padding: 8px;
+  background: transparent;
+}
+
+.trae-editor-text-container {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  background: var(--trae-bg-overlay-l1);
+  border: 1px solid var(--trae-border-l3);
+  border-radius: 4px;
+  gap: 8px;
+}
+
+.trae-editor-textarea {
+  flex: 1;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--trae-text-default);
+  resize: none;
+  outline: none;
+  overflow-y: auto;
+  max-height: 140px;
+}
+
+.trae-editor-textarea::placeholder {
+  color: var(--trae-text-tertiary);
+}
+
+.trae-editor-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    max-height 0.2s ease-out,
+    opacity 0.2s ease-out,
+    margin-top 0.2s ease-out;
+}
+
+.trae-editor-action-bar-visible {
+  max-height: 32px;
+  opacity: 1;
+  margin-top: 8px;
+}
+
+.trae-editor-cancel-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 4px;
+  background: var(--trae-bg-overlay-l2);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.trae-editor-cancel-button:hover {
+  background: var(--trae-bg-overlay-l3);
+}
+
+.trae-editor-cancel-button:active {
+  background: var(--trae-bg-overlay-l3);
+}
+
+.trae-editor-cancel-button:focus-visible {
+  outline: 2px solid var(--trae-status-primary);
+  outline-offset: 1px;
+}
+
+.trae-editor-cancel-text {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--trae-text-default);
+  white-space: nowrap;
+  padding: 0 4px;
+}
+
+.trae-editor-submit-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 8px;
+  background: var(--trae-bg-invert);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.trae-editor-submit-button:hover {
+  background: var(--trae-bg-invert-hover);
+}
+
+.trae-editor-submit-button:active {
+  background: var(--trae-bg-invert-active);
+}
+
+.trae-editor-submit-button:focus-visible {
+  outline: 2px solid var(--trae-status-primary);
+  outline-offset: 1px;
+}
+
+.trae-editor-submit-text {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--trae-text-onaccent);
+  white-space: nowrap;
+  padding: 0 4px;
+}
+
+.trae-editor-submit-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  color: var(--trae-icon-onaccent);
+  flex-shrink: 0;
+}
+
+.trae-success-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 32px;
+  white-space: nowrap;
+}
+
+.trae-success-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--trae-status-success);
+  flex-shrink: 0;
+}
+
+.trae-success-text {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--trae-text-default);
+  user-select: none;
+}
+</style></head>
+<body class="vsc-initialized">
+<div class="menu">
+  <ul>
+    <li><a href="#" class="active" id="menu-practice">听音辨音</a></li>
+    <li><a href="#" id="menu-help">帮助</a></li>
+  </ul>
+</div>
+
+<div class="ques-bar practice-view">
+  <span id="ques-header">7: 点击琴键，找出听到的3个音符</span>
+  <span class="prog" id="progress">1/3</span>
+</div>
+
+<!-- Piano Roll 实时音高 -->
+<div class="roll-wrap practice-view" id="roll-wrap">
+  <div class="roll-keys" id="roll-keys" style="height: 758px;">
+    <canvas id="keys-canvas" width="52" height="758"></canvas>
+  </div>
+  <div class="roll-grid-wrap" id="roll-grid-wrap">
+    <canvas id="roll-canvas" width="1081" height="758"></canvas>
+  </div>
+</div>
+
+<!-- 结果栏 -->
+<div class="result-bar practice-view" id="result-bar" style="display: none;">
+  <span class="result-note" id="result-note">F3</span>
+  <span class="result-icon" id="result-icon">❌</span>
+</div>
+
+<!-- 操作栏 -->
+<div class="act-bar practice-view">
+  <div class="nav-btn hidden" id="prebutton"><svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"></path></svg></div>
+  <div class="mid">
+    <button class="play-btn" id="play-btn">
+      <svg id="icon-play" viewBox="0 0 24 24" style=""><path d="M8 5v14l11-7z"></path></svg>
+      <svg id="icon-stop" viewBox="0 0 24 24" style="display: none;"><path d="M6 6h12v12H6z"></path></svg>
+    </button>
+    <button class="replay-btn" id="replay-btn">🔁 重播</button>
+    <label class="note-count-label">数量
+      <select id="note-count-select" aria-label="选择播放音符数量">
+        <option value="1" selected="">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </label>
+    <label class="tone-label">音色
+      <select id="tone-select" aria-label="选择播放音色">
+        <option value="piano" selected="">钢琴</option>
+        <option value="guitar">吉他</option>
+        <option value="cello">大提琴</option>
+        <option value="harmonica">口琴</option>
+        <option value="voice">人声</option>
+      </select>
+    </label>
+    <button class="record-btn" id="record-btn">
+      <span class="rec-dot"></span><span id="rec-label">🎤 唱音</span>
+    </button>
+  </div>
+  <div class="nav-btn" id="next-btn"><svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></div>
+</div>
+
+<!-- 钢琴键盘 -->
+<div class="piano-wrap practice-view"><div class="piano" id="piano"><div class="key" id="C3"><span class="key-do">C3<span class="kbd-label">Z</span></span></div><div class="key" id="D3"><span class="">D3<span class="kbd-label">X</span></span></div><div class="key" id="E3"><span class="">E3<span class="kbd-label">C</span></span></div><div class="key" id="F3"><span class="">F3<span class="kbd-label">V</span></span></div><div class="key" id="G3"><span class="">G3<span class="kbd-label">B</span></span></div><div class="key" id="A3"><span class="">A3<span class="kbd-label">N</span></span></div><div class="key" id="B3"><span class="">B3<span class="kbd-label">M</span></span></div><div class="key" id="C4"><span class="key-do">C4<span class="kbd-label">A</span></span></div><div class="key" id="D4"><span class="">D4<span class="kbd-label">S</span></span></div><div class="key" id="E4"><span class="">E4<span class="kbd-label">D</span></span></div><div class="key" id="F4"><span class="">F4<span class="kbd-label">F</span></span></div><div class="key" id="G4"><span class="">G4<span class="kbd-label">G</span></span></div><div class="key" id="A4"><span class="">A4<span class="kbd-label">H</span></span></div><div class="key" id="B4"><span class="">B4<span class="kbd-label">J</span></span></div><div class="key" id="C5"><span class="key-do">C5<span class="kbd-label">Q</span></span></div><div class="key" id="D5"><span class="">D5<span class="kbd-label">W</span></span></div><div class="key" id="E5"><span class="">E5<span class="kbd-label">E</span></span></div><div class="key" id="F5"><span class="">F5<span class="kbd-label">R</span></span></div><div class="key" id="G5"><span class="">G5<span class="kbd-label">T</span></span></div><div class="key" id="A5"><span class="">A5<span class="kbd-label">Y</span></span></div></div></div>
+
+<!-- 使用说明 -->
+<div class="help-page" id="help-page">
+  <div class="help-card">
+    <h1>听音辨音使用说明</h1>
+    <p>版本：<code>1.0</code></p>
+    <p>这个工具用于练习听辨音高和连续音程。点击上方“听音辨音”返回练习页面。</p>
+
+    <h2>开始练习</h2>
+    <ol>
+      <li>点击“开始练习”。</li>
+      <li>听系统播放的音。</li>
+      <li>用屏幕钢琴键或电脑键盘回答。</li>
+      <li>答对后会播放提示音，并自动进入下一题。</li>
+    </ol>
+
+    <h2>选择题目</h2>
+    <ul>
+      <li><code>数量</code>：选择每题播放 1 到 5 个音。</li>
+      <li><code>音色</code>：选择钢琴、吉他、大提琴、口琴或人声。</li>
+      <li><code>重播</code>：再次播放当前题目。</li>
+      <li><code>右箭头</code>：跳到下一题。</li>
+    </ul>
+
+    <h2>电脑键盘答题</h2>
+    <ul>
+      <li>低音区：<code>Z X C V B N M</code> 对应 <code>C3 D3 E3 F3 G3 A3 B3</code>。</li>
+      <li>中音区：<code>A S D F G H J</code> 对应 <code>C4 D4 E4 F4 G4 A4 B4</code>。</li>
+      <li>高音区：<code>Q W E R T Y</code> 对应 <code>C5 D5 E5 F5 G5 A5</code>。</li>
+    </ul>
+
+    <h2>数字键音程答题</h2>
+    <p>播放 1 个音时，只用字母键或屏幕钢琴作答，数字键不参与答题。</p>
+    <p>播放 2 个及以上音时，数字键表示相邻数字之间的音程关系，从题目第一个音开始推算。</p>
+    <ul>
+      <li>例：题目是 <code>A4, C4</code>，按 <code>13</code> 会播放 <code>A4, C#5</code>，因为 <code>1→3</code> 是向上大三度。</li>
+      <li>例：题目是 <code>C4, G3, A2</code>，按 <code>768</code> 会播放 <code>C4, Bb3, Db4</code>，因为 <code>7→6</code> 是向下大二度，<code>6→8</code> 是向上小三度。</li>
+      <li>同时按下多个数字键时，会同时播放对应音。</li>
+    </ul>
+
+    <h2>唱音功能</h2>
+    <ul>
+      <li>点击“唱音”后，允许浏览器使用麦克风。</li>
+      <li>唱出的音高会显示在上方音高线条区域。</li>
+      <li>线条越接近目标音，颜色越接近绿色。</li>
+    </ul>
+
+    <h2>使用提醒</h2>
+    <div class="help-note">
+      如果听不到声音，请先点击页面里的“开始练习”。如果麦克风不能用，请确认浏览器允许麦克风权限，并使用 HTTPS 页面访问。
+    </div>
+  </div>
+</div>
+
+<div class="toast wrong-msg show" id="toast">✗ 有一个错了，从第1个重新点</div>
+
+<div class="overlay" id="overlay" style="display: none;">
+  <h2>🎵 音符辨音练耳</h2>
+  <p>练习范围：C3 ~ A5<br>电脑键盘：ZXCVBNM=C3-B3，ASDFGHJ=C4-B4，QWERTY=C5-A5<br>数字键：相邻数字形成音程，从题目第一个音开始推算；同时按下会同时播放</p>
+  <button class="start-btn" id="start-btn">开始练习</button>
+</div>
+
+<script>
+// ════════════════════════════════════
+//  常量 & 音域
+// ════════════════════════════════════
+const WHITE_KEYS = ['C3','D3','E3','F3','G3','A3','B3','C4','D4','E4','F4','G4','A4','B4','C5','D5','E5','F5','G5','A5'];
+const SOLFEGE    = {C:'do',D:'re',E:'mi',F:'fa',G:'sol',A:'la',B:'si'};
+const SOLFEGE_NUM = {C:'1',D:'2',E:'3',F:'4',G:'5',A:'6',B:'7'};
+// Piano Roll 显示练习音域：C3 ~ A5。
+// 电脑键盘与数字音程会使用同一套音域显示。
+const ROLL_NOTE_MAP = {C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11};
+function noteToMidi(n){
+  const m=String(n).match(/^([A-G](?:#|b)?)(-?\d+)$/);
+  if(!m || !(m[1] in ROLL_NOTE_MAP)) return NaN;
+  return (parseInt(m[2],10)+1)*12 + ROLL_NOTE_MAP[m[1]];
+}
+const MIDI_TOP    = noteToMidi('A5');  // 最高显示音
+const MIDI_BOTTOM = noteToMidi('C3');  // 最低显示音
+const MIDI_RANGE  = MIDI_TOP - MIDI_BOTTOM; // 顶部到底部相差的半音数
+const MIDI_VISIBLE_COUNT = MIDI_RANGE + 1;  // 用于把最高/最低音放在行中间，而不是贴边
+
+// ════════════════════════════════════
+//  AudioContext
+// ════════════════════════════════════
+let audioCtx = null;
+function getCtx(){ if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+async function unlockAudio(){
+  const ctx=getCtx();
+  if(ctx.state==='suspended'){
+    try{ await ctx.resume(); }catch(e){ console.warn('音频解锁失败',e); }
+  }
+  return ctx;
+}
+const NOTE_FREQ_MAP = {C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11};
+const MIDI_TO_SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const MIDI_TO_FLAT  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+function noteParts(n){
+  const m=String(n).match(/^([A-G](?:#|b)?)(-?\d+)$/);
+  if(!m) return null;
+  return {name:m[1],oct:parseInt(m[2],10)};
+}
+function noteToFreq(n){ const midi=noteToMidi(n); return 440*Math.pow(2,(midi-69)/12); }
+function midiToNote(midi,options={}){
+  const pc=((midi%12)+12)%12;
+  const oct=Math.floor(midi/12)-1;
+  const names=options.preferFlats ? MIDI_TO_FLAT : MIDI_TO_SHARP;
+  return names[pc]+oct;
+}
+
+function playCorrectCue(){
+  // 答完整题后的短提示音：轻快上行三音，不占用题目音色，避免和下一题混淆。
+  const ctx=getCtx();
+  const now=ctx.currentTime;
+  [880,1174.66,1567.98].forEach((freq,i)=>{
+    const t=now+i*0.09;
+    const osc=ctx.createOscillator();
+    const gain=ctx.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(freq,t);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(0.18,t+0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t+0.2);
+  });
+}
+
+// ════════════════════════════════════
+//  大提琴合成音色
+// ════════════════════════════════════
+// 说明：
+// 1. 浏览器不能直接调用真实采样库，所以这里用 Web Audio 合成一个更接近大提琴的音色。
+// 2. 大提琴的听感来自：较慢起音、弓擦噪声、低通滤波、轻微颤音、丰富但逐渐衰减的泛音。
+// 3. 如果后续要接入真实采样，可只替换 playNote(note,dur) 函数，其它练耳逻辑无需改动。
+function playCelloNote(note,dur){
+  const ctx=getCtx(); if(ctx.state==='suspended') ctx.resume();
+  const freq=noteToFreq(note), now=ctx.currentTime; dur=dur||2.0;
+
+  const master=ctx.createGain();
+  master.gain.setValueAtTime(0,now);
+  master.gain.linearRampToValueAtTime(0.42,now+0.16);        // 大提琴拉弓起音较慢
+  master.gain.setTargetAtTime(0.34,now+0.18,0.28);           // 稳定段略有收敛
+  master.gain.setTargetAtTime(0,now+dur*0.78,0.34);          // 尾音自然淡出
+  master.connect(ctx.destination);
+
+  // 主滤波：保留木质感的中低频，削掉电子感很强的高频。
+  const flt=ctx.createBiquadFilter();
+  flt.type='lowpass';
+  flt.frequency.setValueAtTime(Math.min(freq*7.5,3600),now);
+  flt.Q.value=1.15;
+  flt.connect(master);
+
+  // 轻微颤音：大提琴长音常有 5Hz 左右的细小音高摆动。
+  const vib=ctx.createOscillator();
+  const vibGain=ctx.createGain();
+  vib.type='sine';
+  vib.frequency.setValueAtTime(5.2,now);
+  vibGain.gain.setValueAtTime(freq*0.0035,now);
+  vib.connect(vibGain);
+
+  // 泛音配比：用 sawtooth/triangle/sine 混合，模拟琴弦与琴箱的复合音色。
+  [[1,.46,'sawtooth'],[2,.18,'triangle'],[3,.11,'triangle'],[4,.06,'sine'],[5,.035,'sine'],[6,.025,'sine']].forEach(([r,g,type])=>{
+    const o=ctx.createOscillator(),gn=ctx.createGain();
+    o.type=type;
+    o.frequency.setValueAtTime(freq*r,now);
+    if(r===1) vibGain.connect(o.frequency);
+    gn.gain.setValueAtTime(0,now);
+    gn.gain.linearRampToValueAtTime(g,now+0.12+0.025*r);
+    gn.gain.setTargetAtTime(0,now+dur*0.7,0.28/r);
+    o.connect(gn); gn.connect(flt); o.start(now); o.stop(now+dur+0.5);
+  });
+
+  // 弓擦噪声：短促但持续的带通噪声，让音头更像拉弦而不是电子琴。
+  const nb=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*(dur+0.25)),ctx.sampleRate);
+  const nd=nb.getChannelData(0);
+  for(let i=0;i<nd.length;i++) nd[i]=(Math.random()*2-1)*(1-i/nd.length);
+  const ns=ctx.createBufferSource(),ng=ctx.createGain(),nf=ctx.createBiquadFilter();
+  nf.type='bandpass'; nf.frequency.setValueAtTime(Math.min(freq*2.8,1800),now); nf.Q.value=0.9;
+  ng.gain.setValueAtTime(0,now);
+  ng.gain.linearRampToValueAtTime(0.055,now+0.08);
+  ng.gain.setTargetAtTime(0.018,now+0.12,0.22);
+  ng.gain.setTargetAtTime(0,now+dur*0.65,0.18);
+  ns.buffer=nb; ns.connect(nf); nf.connect(ng); ng.connect(master); ns.start(now); ns.stop(now+dur+0.25);
+
+  vib.start(now); vib.stop(now+dur+0.5);
+  return now+dur;
+}
+
+function selectedTone(){
+  return document.getElementById('tone-select')?.value || 'piano';
+}
+
+function playSimpleTone(note,dur,type='sine',attack=0.02,release=0.35,brightness=6,volume=0.35){
+  const ctx=getCtx(); if(ctx.state==='suspended') ctx.resume();
+  const freq=noteToFreq(note), now=ctx.currentTime; dur=dur||1.2;
+  const master=ctx.createGain();
+  const filter=ctx.createBiquadFilter();
+  filter.type='lowpass';
+  filter.frequency.setValueAtTime(Math.min(freq*brightness,5200),now);
+  filter.Q.value=0.8;
+  master.gain.setValueAtTime(0,now);
+  master.gain.linearRampToValueAtTime(volume,now+attack);
+  master.gain.setTargetAtTime(0,now+dur*0.72,release);
+  filter.connect(master); master.connect(ctx.destination);
+  [[1,1],[2,0.35],[3,0.16],[4,0.08]].forEach(([r,g])=>{
+    const o=ctx.createOscillator(), gn=ctx.createGain();
+    o.type=type;
+    o.frequency.setValueAtTime(freq*r,now);
+    gn.gain.setValueAtTime(g,now);
+    gn.gain.setTargetAtTime(0,now+dur*0.75,release/r);
+    o.connect(gn); gn.connect(filter); o.start(now); o.stop(now+dur+0.6);
+  });
+  return now+dur;
+}
+
+function playPianoNote(note,dur){
+  const ctx=getCtx(); if(ctx.state==='suspended') ctx.resume();
+  const freq=noteToFreq(note), now=ctx.currentTime; dur=dur||1.4;
+  const master=ctx.createGain();
+  master.gain.setValueAtTime(0,now);
+  master.gain.linearRampToValueAtTime(0.5,now+0.006);
+  master.gain.setTargetAtTime(0,now+0.08,0.55);
+  master.connect(ctx.destination);
+  [[1,.55],[2,.22],[3,.12],[4,.07],[5,.04]].forEach(([r,g])=>{
+    const o=ctx.createOscillator(), gn=ctx.createGain(), flt=ctx.createBiquadFilter();
+    o.type='triangle';
+    o.frequency.setValueAtTime(freq*r,now);
+    flt.type='lowpass'; flt.frequency.setValueAtTime(Math.min(freq*12,7000),now);
+    gn.gain.setValueAtTime(g,now);
+    gn.gain.exponentialRampToValueAtTime(0.001,now+dur+0.35);
+    o.connect(flt); flt.connect(gn); gn.connect(master); o.start(now); o.stop(now+dur+0.4);
+  });
+  return now+dur;
+}
+
+function playGuitarNote(note,dur){
+  return playSimpleTone(note,dur||1.2,'sawtooth',0.004,0.22,5,0.28);
+}
+
+function playHarmonicaNote(note,dur){
+  return playSimpleTone(note,dur||1.5,'square',0.04,0.28,9,0.22);
+}
+
+function playVoiceNote(note,dur){
+  const ctx=getCtx(); if(ctx.state==='suspended') ctx.resume();
+  const freq=noteToFreq(note), now=ctx.currentTime; dur=dur||1.6;
+  const master=ctx.createGain();
+  master.gain.setValueAtTime(0,now);
+  master.gain.linearRampToValueAtTime(0.26,now+0.08);
+  master.gain.setTargetAtTime(0,now+dur*0.72,0.3);
+  master.connect(ctx.destination);
+  const vib=ctx.createOscillator(), vibGain=ctx.createGain();
+  vib.type='sine'; vib.frequency.setValueAtTime(5.6,now); vibGain.gain.setValueAtTime(freq*0.004,now);
+  vib.connect(vibGain);
+  [[1,.45,'sine'],[2,.18,'triangle'],[3,.08,'sine']].forEach(([r,g,type])=>{
+    const o=ctx.createOscillator(), gn=ctx.createGain(), f1=ctx.createBiquadFilter();
+    o.type=type;
+    o.frequency.setValueAtTime(freq*r,now);
+    if(r===1) vibGain.connect(o.frequency);
+    f1.type='bandpass'; f1.frequency.setValueAtTime(r===1?800:1200,now); f1.Q.value=1.2;
+    gn.gain.setValueAtTime(g,now);
+    gn.gain.setTargetAtTime(0,now+dur*0.75,0.28);
+    o.connect(f1); f1.connect(gn); gn.connect(master); o.start(now); o.stop(now+dur+0.5);
+  });
+  vib.start(now); vib.stop(now+dur+0.5);
+  return now+dur;
+}
+
+function playNote(note,dur){
+  const tone=selectedTone();
+  if(tone==='piano') return playPianoNote(note,dur);
+  if(tone==='guitar') return playGuitarNote(note,dur);
+  if(tone==='harmonica') return playHarmonicaNote(note,dur);
+  if(tone==='voice') return playVoiceNote(note,dur);
+  return playCelloNote(note,dur);
+}
+
+// ════════════════════════════════════
+//  题目状态
+// ════════════════════════════════════
+let curNotes=[], curIdx=0, qNum=1;
+let wrongCount=0;   // 连续答错计数
+let isPlaying=false; // 正在播放题目序列
+let exerciseStarted=false; // 是否已经进入答题模式，避免空题目状态下按钮失效
+let playbackTimers=[]; // 当前题目播放相关定时器，重播/下一题前统一清理
+function curNote(){ return curNotes[curIdx]||''; }
+
+function getSelectedNoteCount(){
+  const el=document.getElementById('note-count-select');
+  const n=parseInt(el?.value||'1',10);
+  return Math.max(1,Math.min(5,n||1));
+}
+
+function generateSeq(){
+  const cnt=getSelectedNoteCount();
+  if(cnt===1) return [WHITE_KEYS[Math.floor(Math.random()*WHITE_KEYS.length)]];
+  for(let a=0;a<500;a++){
+    const s=[...WHITE_KEYS].sort(()=>Math.random()-.5).slice(0,cnt);
+    const ms=s.map(noteToMidi);
+    if(Math.max(...ms)-Math.min(...ms)<=16) return s;
+  }
+  return [...WHITE_KEYS].sort(()=>Math.random()-.5).slice(0,cnt);
+}
+
+// ════════════════════════════════════
+//  播放
+// ════════════════════════════════════
+function setPlayIcon(on){
+  document.getElementById('icon-play').style.display=on?'none':'';
+  document.getElementById('icon-stop').style.display=on?'':'none';
+  document.getElementById('play-btn').classList.toggle('playing',on);
+}
+
+function updateQuestionText(){
+  const tot=curNotes.length;
+  if(!tot){
+    document.getElementById('ques-header').textContent='点击“开始练习”或播放按钮开始';
+    document.getElementById('progress').textContent='';
+    return;
+  }
+  document.getElementById('ques-header').textContent=`${qNum}: 点击琴键，找出听到的${tot>1?tot+'个':''}音符`;
+  document.getElementById('progress').textContent=tot>1?`${curIdx+1}/${tot}`:'';
+}
+
+function startNewQuestion({increment=false, autoplay=true}={}){
+  clearPlaybackTimers();
+  if(increment) qNum++;
+  exerciseStarted=true;
+  wrongCount=0;
+  isPlaying=false;
+  setPlayIcon(false);
+  curNotes=generateSeq();
+  curIdx=0;
+  degreeBuffer='';
+  if(degreeBufferTimer){ clearTimeout(degreeBufferTimer); degreeBufferTimer=null; }
+  document.getElementById('overlay').style.display='none';
+  document.getElementById('result-bar').style.display='none';
+  resetKeys();
+  updateQuestionText();
+  rollClear();
+  if(autoplay) schedulePlayback(()=>playSeq(),160);
+}
+
+function schedulePlayback(fn,delay){
+  const id=setTimeout(()=>{
+    playbackTimers=playbackTimers.filter(t=>t!==id);
+    fn();
+  },delay);
+  playbackTimers.push(id);
+  return id;
+}
+
+function clearPlaybackTimers(){
+  playbackTimers.forEach(clearTimeout);
+  playbackTimers=[];
+  isPlaying=false;
+  setPlayIcon(false);
+}
+
+function randomRhythmPlan(count){
+  // 多音符题不再加入节拍器声音，只保留随机节奏。
+  // 整体播放时间控制在 5 秒内，音符之间有长短变化，便于练习节奏记忆。
+  const values=[0.32,0.4,0.48,0.56,0.64];
+  const plan=[];
+  let t=0.08;
+  for(let i=0;i<count;i++){
+    const remain=count-i;
+    const maxEnd=4.85;
+    const maxInterval=Math.max(0.28,(maxEnd-t)/remain);
+    const candidates=values.filter(v=>v<=maxInterval);
+    const interval=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:Math.min(0.34,maxInterval);
+    plan.push({at:t,dur:Math.max(0.26,Math.min(0.9,interval*0.82))});
+    t+=interval;
+  }
+  return {total:Math.min(4.95,t+0.45),notes:plan};
+}
+
+function playSeq(){
+  clearPlaybackTimers();
+  if(!curNotes.length){
+    startNewQuestion({autoplay:false});
+    if(!curNotes.length) return;
+  }
+  // 播放题目时暂停麦克风，避免把大提琴示范音误识别成用户唱音。
+  if(isRec) stopRec({manual:false,keepAuto:true});
+  isPlaying=true; setPlayIcon(true);
+
+  if(curNotes.length>1){
+    const rhythm=randomRhythmPlan(curNotes.length);
+    curNotes.forEach((n,i)=>{
+      const item=rhythm.notes[i];
+      schedulePlayback(()=>playNote(n,item.dur),item.at*1000);
+    });
+    schedulePlayback(()=>{
+      setPlayIcon(false);
+      isPlaying=false;
+      maybeResumeRecording();
+    },rhythm.total*1000);
+    return;
+  }
+
+  playNote(curNotes[0],1.8);
+  schedulePlayback(()=>{
+    setPlayIcon(false);
+    isPlaying=false;
+    // 如果用户之前主动开启过录音，重播或下一题播放完后自动继续录音。
+    maybeResumeRecording();
+  },1800);
+}
+
+// ════════════════════════════════════
+//  Toast
+// ════════════════════════════════════
+let toastTimer=null;
+function showMsg(txt,type,dur=1600){
+  const el=document.getElementById('toast');
+  el.innerHTML=txt; el.className='toast '+type+' show';
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=null;
+}
+
+function scheduleCorrectAdvance({cueDelay=760,nextDelay=1500}={}){
+  schedulePlayback(()=>playCorrectCue(),cueDelay);
+  schedulePlayback(()=>nextQ(),nextDelay);
+}
+
+function resetKeys(){ WHITE_KEYS.forEach(n=>{ const e=document.getElementById(n); if(e) e.className='key'; }); }
+
+// ════════════════════════════════════
+//  下一题
+// ════════════════════════════════════
+function nextQ(){
+  startNewQuestion({increment:true,autoplay:true});
+}
+
+// ════════════════════════════════════
+//  点击琴键
+// ════════════════════════════════════
+function onKey(clicked){
+  const target = curNote();
+  if(!target){
+    playNote(clicked,0.9);
+    showMsg('请先开始练习','info-msg',1200);
+    return;
+  }
+
+  // 用户点击琴键后，停止当前录音并保留画布上的音高曲线。
+  // 这样用户能立即看到刚才唱出的线条与当前目标音之间的高低关系。
+  if(isRec) stopRec({manual:false,keepAuto:true});
+
+  // 播放期间不再“宽容判对”，点击始终按当前目标音判断。
+  const ok = (clicked === target);
+  if(ok){
+    wrongCount=0;
+    handleCorrect(clicked);
+  } else {
+    wrongCount++;
+    handleWrong(clicked, target);
+    if(curNotes.length>1){
+      curIdx=0;
+      updateQuestionText();
+      showMsg('✗ 有一个错了，从第1个重新点','wrong-msg',1800);
+    }
+  }
+}
+
+function handleCorrect(clicked){
+  resetKeys();
+  document.getElementById(clicked).classList.add('correct');
+  playNote(clicked,1.0);
+  const resultBar=document.getElementById('result-bar');
+  const resultNote=document.getElementById('result-note');
+  const resultIcon=document.getElementById('result-icon');
+  resultBar.style.display='flex';
+  resultNote.textContent=clicked;
+  resultIcon.textContent='✅';
+
+  const done=curIdx+1, tot=curNotes.length;
+  if(done<tot){
+    curIdx++;
+    updateQuestionText();
+    showMsg(`✓ 正确！继续找第${done+1}个`,'correct-msg');
+
+    // 多音符题：每个目标音使用一段干净的曲线，避免上一段判断干扰下一段。
+    setTimeout(()=>{
+      rollClear();
+      maybeResumeRecording();
+    },420);
+  } else {
+    showMsg('🎉 全部正确！','correct-msg');
+    scheduleCorrectAdvance({cueDelay:760,nextDelay:1500});
+  }
+}
+
+function handleWrong(clicked, target){
+  resetKeys();
+  document.getElementById(clicked).classList.add('wrong');
+  playNote(clicked,1.0);
+  // 偏高/偏低判断
+  const cm=noteToMidi(clicked), tm=noteToMidi(target);
+  const dir = cm>tm ? '偏高了 ↑' : '偏低了 ↓';
+  showMsg(`✗ ${dir}，再试试`,'wrong-msg',1500);
+
+  const resultBar=document.getElementById('result-bar');
+  resultBar.style.display='flex';
+  document.getElementById('result-note').textContent=clicked;
+  document.getElementById('result-icon').textContent='❌';
+
+  // 错误时保留当前音高曲线，不自动恢复录音；
+  // 用户可以看完曲线后点击“重播”或“唱音”继续。
+  setTimeout(()=>{
+    resetKeys();
+    resultBar.style.display='none';
+  },1500);
+}
+
+
+// ════════════════════════════════════
+//  电脑键盘与数字音程
+// ════════════════════════════════════
+const COMPUTER_KEY_TO_NOTE = {
+  z:'C3',x:'D3',c:'E3',v:'F3',b:'G3',n:'A3',m:'B3',
+  a:'C4',s:'D4',d:'E4',f:'F4',g:'G4',h:'A4',j:'B4',
+  q:'C5',w:'D5',e:'E5',r:'F5',t:'G5',y:'A5'
+};
+const NOTE_TO_COMPUTER_KEY = Object.fromEntries(Object.entries(COMPUTER_KEY_TO_NOTE).map(([k,n])=>[n,k.toUpperCase()]));
+// 数字键表示音级位置，相邻两个数字之间形成音程：
+// 例如 13 = 1→3 = 向上大三度；768 = 7→6 向下大二度，再 6→8 向上小三度。
+// 播放时永远从题目第一个音开始，再按这些相邻音程逐步推算后续音。
+const DEGREE_TO_SEMITONE = {1:0,2:2,3:4,4:5,5:7,6:9,7:11,8:12,9:14};
+const INTERVAL_NAME = {
+  0:'同度',1:'小二度',2:'大二度',3:'小三度',4:'大三度',5:'纯四度',
+  6:'三全音',7:'纯五度',8:'小六度',9:'大六度',10:'小七度',11:'大七度',12:'纯八度'
+};
+let degreeBuffer='';
+let degreeBufferTimer=null;
+let pressedComputerKeys=new Set();
+let pressedDegreeKeys=new Set();
+let degreeChordMode=false;
+
+function currentIntervalBaseNote(){
+  return curNotes[0] || WHITE_KEYS[0];
+}
+
+function describeInterval(diff){
+  const dir=diff>=0?'向上':'向下';
+  const abs=Math.abs(diff);
+  if(abs===0) return '同度';
+  if(abs<=12) return `${dir}${INTERVAL_NAME[abs]||abs+'半音'}`;
+  const oct=Math.floor(abs/12), rem=abs%12;
+  return rem===0 ? `${dir}${oct}个八度` : `${dir}${oct}个八度加${INTERVAL_NAME[rem]||rem+'半音'}`;
+}
+
+function correctIntervalText(notes=curNotes){
+  if(!notes || notes.length<2) return '单音';
+  const parts=[];
+  for(let i=1;i<notes.length;i++){
+    parts.push(describeInterval(noteToMidi(notes[i])-noteToMidi(notes[i-1])));
+  }
+  return parts.join('，再');
+}
+
+function degreeBufferToNotes(buffer){
+  const digits=[...buffer].map(d=>parseInt(d,10)).filter(d=>d in DEGREE_TO_SEMITONE);
+  if(!digits.length) return [];
+  const baseMidi=noteToMidi(currentIntervalBaseNote());
+  if(!Number.isFinite(baseMidi)) return [];
+  const notes=[midiToNote(baseMidi)];
+  let curMidi=baseMidi;
+  let preferFlats=false;
+  for(let i=1;i<digits.length;i++){
+    const delta=DEGREE_TO_SEMITONE[digits[i]]-DEGREE_TO_SEMITONE[digits[i-1]];
+    if(delta<0) preferFlats=true;
+    curMidi+=delta;
+    notes.push(midiToNote(curMidi,{preferFlats}));
+  }
+  return notes;
+}
+
+function notesMatchQuestion(notes){
+  return exerciseStarted &&
+    notes.length===curNotes.length &&
+    notes.every((n,i)=>noteToMidi(n)===noteToMidi(curNotes[i]));
+}
+
+function playNotesGroup(notes,{simultaneous=false,clearExisting=true}={}){
+  if(!notes.length) return;
+  if(isRec) stopRec({manual:false,keepAuto:true});
+  isPlaying=true; setPlayIcon(true);
+  if(clearExisting) clearPlaybackTimers();
+  const interval=simultaneous?0:0.46;
+  notes.forEach((note,i)=>schedulePlayback(()=>playNote(note,0.9),i*interval*1000));
+  schedulePlayback(()=>{
+    setPlayIcon(false);
+    isPlaying=false;
+    maybeResumeRecording();
+  },((simultaneous?1:notes.length)*interval+0.95)*1000);
+}
+
+function flashPianoKey(note){
+  const el=document.getElementById(note);
+  if(!el) return;
+  el.classList.add('kbd-active');
+  setTimeout(()=>el.classList.remove('kbd-active'),160);
+}
+
+function handleComputerPianoKey(key){
+  const note=COMPUTER_KEY_TO_NOTE[key];
+  if(!note || pressedComputerKeys.has(key)) return;
+  pressedComputerKeys.add(key);
+  flashPianoKey(note);
+  unlockAudio().then(()=>{
+    if(exerciseStarted && curNote()) onKey(note);
+    else playNote(note,0.9);
+  });
+}
+
+function handleDegreeKey(digit){
+  if(!exerciseStarted || !curNotes.length) return;
+  if(curNotes.length<=1){
+    showMsg('单音题请用字母键作答，数字键只用于2个及以上音的音程题','info-msg');
+    return;
+  }
+  degreeBuffer += digit;
+  if(degreeBufferTimer) clearTimeout(degreeBufferTimer);
+  degreeBufferTimer=setTimeout(finalizeDegreeBuffer,430);
+  showMsg(`数字输入：${degreeBuffer}`,'info-msg');
+}
+
+function finalizeDegreeBuffer(){
+  const buffer=degreeBuffer;
+  degreeBuffer='';
+  degreeBufferTimer=null;
+  const simultaneous=degreeChordMode;
+  degreeChordMode=false;
+  const notes=degreeBufferToNotes(buffer);
+  if(!notes.length) return;
+  const base=currentIntervalBaseNote();
+
+  if(notesMatchQuestion(notes)){
+    showMsg(`✓ 数字${buffer} 正确！`,'correct-msg',1800);
+    const cueDelay=simultaneous ? 760 : Math.max(760,(notes.length-1)*460+980);
+    unlockAudio().then(()=>playNotesGroup(notes,{simultaneous,clearExisting:false}));
+    scheduleCorrectAdvance({cueDelay,nextDelay:cueDelay+760});
+  }else{
+    unlockAudio().then(()=>playNotesGroup(notes,{simultaneous}));
+    const correct=correctIntervalText(curNotes);
+    showMsg(`数字${buffer}：${base} → ${notes.slice(1).join(' → ') || base}<br>正确音程：${correct}`,'wrong-msg',3600);
+  }
+}
+
+function shouldIgnoreKeyboardEvent(e){
+  const tag=(e.target?.tagName||'').toLowerCase();
+  return tag==='input' || tag==='textarea' || e.target?.isContentEditable;
+}
+
+function isSelectKeyboardEvent(e){
+  return (e.target?.tagName||'').toLowerCase()==='select';
+}
+
+// ════════════════════════════════════
+//  构建钢琴键盘
+// ════════════════════════════════════
+function buildPiano(){
+  const p=document.getElementById('piano'); p.innerHTML='';
+  WHITE_KEYS.forEach(n=>{
+    const k=document.createElement('div'); k.className='key'; k.id=n;
+    const lt=n.slice(0,-1);
+    const shortcut=NOTE_TO_COMPUTER_KEY[n];
+    k.innerHTML=`<span class="${lt==='C'?'key-do':''}">${n}${shortcut?`<span class="kbd-label">${shortcut}</span>`:''}</span>`;
+    k.addEventListener('click',()=>onKey(n));
+    p.appendChild(k);
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  Piano Roll 卷帘显示
+//
+//  布局：
+//    1. 左侧 52px：仅显示 C3 ~ A5 的白键标签。
+//    2. 右侧画布：不铺背景块，只从每个白键中心延伸白色横线。
+//    3. 实时唱音：用平滑曲线显示，方便观察音高趋势。
+//
+//  纵轴：C3 ~ A5，超出这个音域的检测结果直接过滤。
+//  横轴：时间轴，每次检测右推 ROLL_STEP px，满屏向左滚动。
+// ════════════════════════════════════════════════════════
+let rollCtx=null, keysCtx=null;
+let rollW=0, rollH=0;
+const ROW_H=()=> rollH / MIDI_VISIBLE_COUNT; // 每个半音中心之间的垂直间距
+const ROLL_STEP=2;                      // 每次检测推进像素；采样更密时步进小一些，线条更连续
+const PITCH_DETECT_MS=35;               // 实时音高检测间隔；提高采样频率，减少曲线断裂和跳格感
+const GUIDE_LABEL_CENTS=18;             // 线条距离白键参考线多近才显示数字简谱
+const GUIDE_LABEL_GAP=48;               // 同一数字简谱的最小水平间距，避免文字挤成一团
+const PITCH_SMOOTHING=0.32;             // 越小越稳，越大越灵敏；用于平滑小数 MIDI
+const MAX_REASONABLE_JUMP=5;            // 单次超过5个半音通常是误检，直接丢弃
+
+// 存储轨迹点（用于重绘时恢复）
+let rollPoints=[];   // [{midi, roundedMidi, x, label, cents, showLabel, targetMidi}]
+let rollX=0;         // 当前绘制列
+let smoothedMidi=null; // 平滑后的实时小数 MIDI，避免曲线突然跳到半音格上
+let lastGuideLabel=null; // 上一次显示的数字简谱
+let lastGuideLabelX=-999; // 上一次显示数字简谱的横向位置
+
+function midiToY(midi){
+  // 让 C3/A4 都落在各自行的中间，而不是贴住画布边缘。
+  return rollH - (midi - MIDI_BOTTOM + 0.5) * ROW_H();
+}
+
+function initRoll(){
+  const wrap=document.getElementById('roll-grid-wrap');
+  const keysDiv=document.getElementById('roll-keys');
+  const rect=wrap.getBoundingClientRect();
+  rollW=Math.floor(rect.width); rollH=Math.floor(rect.height);
+
+  const rc=document.getElementById('roll-canvas');
+  rc.width=rollW; rc.height=rollH; rollCtx=rc.getContext('2d');
+
+  // 左侧键盘 canvas
+  const kc=document.getElementById('keys-canvas');
+  kc.width=52; kc.height=rollH; keysCtx=kc.getContext('2d');
+  keysDiv.style.height=rollH+'px';
+
+  rollX=0; rollPoints=[];
+  drawRollBg();
+  drawRollKeys();
+}
+
+function rollClear(){
+  rollPoints=[]; rollX=0; smoothedMidi=null; lastGuideLabel=null; lastGuideLabelX=-999;
+  drawRollBg();
+}
+
+// 清除卷帘并重绘白键参考线。
+// 这里刻意不绘制灰色网格或块状背景，保持“线条 + 参考线”的简洁设计。
+function drawRollBg(){
+  if(!rollCtx) return;
+  rollCtx.clearRect(0,0,rollW,rollH);
+  drawPitchGuideLines();
+  redrawRollTrace();
+}
+
+// 从白键中心向右贯穿画布的参考线。
+// 这些线用于把实时音高曲线快速对应到左侧白键。
+function drawPitchGuideLines(){
+  if(!rollCtx) return;
+  rollCtx.save();
+  WHITE_KEYS.forEach(note=>{
+    const y=midiToY(noteToMidi(note));
+    rollCtx.strokeStyle='rgba(255,255,255,0.28)';
+    rollCtx.lineWidth=1;
+    rollCtx.beginPath();
+    rollCtx.moveTo(0,y);
+    rollCtx.lineTo(rollW,y);
+    rollCtx.stroke();
+  });
+  rollCtx.restore();
+}
+
+// 左侧迷你键盘：只显示练习用白键，黑键不再单独铺底。
+function drawRollKeys(){
+  if(!keysCtx) return;
+  keysCtx.fillStyle='#181818'; keysCtx.fillRect(0,0,52,rollH);
+  const rh=ROW_H();
+  WHITE_KEYS.forEach(note=>{
+    const midi=noteToMidi(note);
+    const y=midiToY(midi);
+    const letter=note.slice(0,-1);
+    keysCtx.fillStyle='#f3f3f3';
+    keysCtx.fillRect(0, y-rh/2+0.5, 48, rh-1);
+    keysCtx.strokeStyle='#555'; keysCtx.lineWidth=0.5;
+    keysCtx.strokeRect(0, y-rh/2+0.5, 48, rh-1);
+    keysCtx.fillStyle=letter==='C'?'#e53935':'#444';
+    keysCtx.font=`bold ${Math.max(8,Math.min(10,rh*0.9))}px sans-serif`;
+    keysCtx.textAlign='right';
+    keysCtx.textBaseline='middle';
+    keysCtx.fillText(note,46,y);
+  });
+}
+
+function nearestTargetMidi(midi){
+  // 多音符题的实时音高判定不看点击顺序：
+  // 只要唱到题目中任意一个目标音附近，就按最近的目标音来计算颜色。
+  if(!curNotes.length) return null;
+  let best=null,bestD=Infinity;
+  curNotes.forEach(note=>{
+    const tm=noteToMidi(note);
+    const d=Math.abs(midi-tm);
+    if(d<bestD){ bestD=d; best=tm; }
+  });
+  return best;
+}
+
+function nearestWhiteGuideLabel(midi){
+  // 实时文字只在曲线靠近白键参考线时出现，并显示数字简谱 1~7。
+  // 不再按时间间隔显示，也不再显示 C#4 这类音名。
+  let best=null,bestD=Infinity;
+  WHITE_KEYS.forEach(note=>{
+    const wm=noteToMidi(note);
+    const d=Math.abs(midi-wm);
+    if(d<bestD){ bestD=d; best=note; }
+  });
+  if(!best || bestD*100>GUIDE_LABEL_CENTS) return null;
+  return SOLFEGE_NUM[best.slice(0,-1)];
+}
+
+function pitchColor(p){
+  const lerp=(a,b,t)=>Math.round(a+(b-a)*t);
+  const green=[76,230,118], low=[255,152,0], high=[239,83,80];
+  const exactGreenCents=3; // 允许极小检测抖动；约等于“完全正确”才显示纯绿
+  const gradientColor=(cents,range)=>{
+    if(Math.abs(cents)<=exactGreenCents) return `rgb(${green[0]},${green[1]},${green[2]})`;
+    const end=cents<0?low:high;
+    if(cents<=-range) return `rgb(${low[0]},${low[1]},${low[2]})`;
+    if(cents>=range) return `rgb(${high[0]},${high[1]},${high[2]})`;
+
+    // 只有进入半音范围内才开始渐变。
+    // 非“完全正确”时最多混到 92% 绿色，避免接近但未命中时看起来已经全绿。
+    const closeness=(range-Math.abs(cents))/range;
+    const t=Math.min(0.92,Math.max(0,closeness));
+    return `rgb(${lerp(end[0],green[0],t)},${lerp(end[1],green[1],t)},${lerp(end[2],green[2],t)})`;
+  };
+
+  // 有当前题目目标音时，按“实际小数音高”与目标音之间的音分差渐变：
+  //   超过半音：直接橙/红，不渐变；
+  //   半音之内：逐步渐变；
+  //   基本完全贴合：纯绿色。
+  if(p && typeof p.targetMidi==='number'){
+    const cents=(p.midi-p.targetMidi)*100;
+    return gradientColor(cents,100);
+  }
+
+  // 没有目标音时，按最近半音的音分偏差显示：准为绿，偏低橙，偏高红。
+  const cents=p?.cents||0;
+  return gradientColor(cents,50);
+}
+
+// 绘制一段实时音高线。
+// 使用二次贝塞尔曲线替代直线，让连续检测点连接得更柔和。
+function drawRollSegment(prev, p){
+  if(!rollCtx) return;
+  const py=midiToY(prev.midi), y=midiToY(p.midi);
+  const cx=(prev.x+p.x)/2;
+  rollCtx.strokeStyle=pitchColor(p);
+  rollCtx.lineWidth=3;
+  rollCtx.lineCap='round';
+  rollCtx.lineJoin='round';
+  rollCtx.beginPath();
+  rollCtx.moveTo(prev.x, py);
+  rollCtx.quadraticCurveTo(cx, py, p.x, y);
+  rollCtx.stroke();
+}
+
+function drawRollLabel(p){
+  if(!rollCtx || !p.showLabel || !p.label) return;
+  const y=midiToY(p.midi);
+  rollCtx.fillStyle='rgba(255,255,255,0.92)';
+  rollCtx.font='bold 12px sans-serif';
+  rollCtx.textAlign='center';
+  rollCtx.textBaseline='bottom';
+  rollCtx.fillText(p.label, p.x, Math.max(14, y-8));
+}
+
+function redrawRollTrace(){
+  if(!rollCtx || rollPoints.length===0) return;
+  for(let i=1;i<rollPoints.length;i++) drawRollSegment(rollPoints[i-1], rollPoints[i]);
+  rollPoints.forEach(drawRollLabel);
+}
+
+// 绘制单个轨迹点
+function drawRollPoint(p){
+  if(!rollCtx) return;
+  const prev=rollPoints[rollPoints.length-2];
+  if(prev) drawRollSegment(prev,p);
+  else{
+    rollCtx.fillStyle=pitchColor(p);
+    rollCtx.beginPath();
+    rollCtx.arc(p.x,midiToY(p.midi),1.8,0,Math.PI*2);
+    rollCtx.fill();
+  }
+  drawRollLabel(p);
+}
+
+// 添加一个音高点到卷帘
+function addRollPoint(rawMidi, roundedMidi, cents, label){
+  if(!rollCtx) return;
+  // 超出 C3 ~ A5 的音不显示，避免无关噪音把曲线拉到设计音域之外。
+  if(rawMidi<MIDI_BOTTOM || rawMidi>MIDI_TOP) return;
+
+  // 使用原始频率换算出的小数 MIDI 绘制曲线，而不是取整后的半音。
+  // 这样线条会跟着真实频率连续变化，不会突然“跳上去”贴到某个音名格。
+  if(smoothedMidi!==null && Math.abs(rawMidi-smoothedMidi)>MAX_REASONABLE_JUMP) return;
+  smoothedMidi=smoothedMidi===null ? rawMidi : smoothedMidi+(rawMidi-smoothedMidi)*PITCH_SMOOTHING;
+
+  // 如果超出右边界，整体向左平移（像素级滚动）
+  const margin=20;
+  if(rollX >= rollW - margin){
+    // 把所有点的x减少rollW/2，相当于左移半屏
+    const shift=Math.floor(rollW/2);
+    rollPoints=rollPoints
+      .map(p=>({...p,x:p.x-shift}))
+      .filter(p=>p.x>0);
+    rollX=rollW-shift;
+    drawRollBg();
+  }
+
+  rollX+=ROLL_STEP;
+  const guideLabel=nearestWhiteGuideLabel(smoothedMidi);
+  const showLabel=!!guideLabel && (guideLabel!==lastGuideLabel || rollX-lastGuideLabelX>=GUIDE_LABEL_GAP);
+  if(showLabel){ lastGuideLabel=guideLabel; lastGuideLabelX=rollX; }
+  const targetMidi=nearestTargetMidi(smoothedMidi);
+  const p={midi:smoothedMidi,roundedMidi,cents,label:guideLabel,x:rollX,showLabel,targetMidi};
+  rollPoints.push(p);
+  drawRollPoint(p);
+}
+
+// ════════════════════════════════════
+//  实时音高检测（AutoCorrelation）
+// ════════════════════════════════════
+let micStream=null,micSrc=null,analyser=null,isRec=false,detectTimer=null;
+let autoRecordingEnabled=false; // 用户主动开启过录音后，重播/下一题结束会自动恢复
+const ALL_NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+function autoCorrelate(buf,sr){
+  let rms=0; for(let i=0;i<buf.length;i++) rms+=buf[i]*buf[i]; rms=Math.sqrt(rms/buf.length);
+  if(rms<0.01) return -1;
+  let r1=0,r2=buf.length-1;
+  for(let i=0;i<buf.length/2;i++){if(Math.abs(buf[i])<0.2){r1=i;break;}}
+  for(let i=1;i<buf.length/2;i++){if(Math.abs(buf[buf.length-i])<0.2){r2=buf.length-i;break;}}
+  const t=buf.slice(r1,r2),len=t.length;
+  const c=new Float32Array(len);
+  for(let lag=0;lag<len;lag++){let s=0;for(let i=0;i<len-lag;i++) s+=t[i]*t[i+lag];c[lag]=s;}
+  let d=0; while(c[d]>c[d+1]) d++;
+  let maxV=-1,maxP=-1;
+  for(let i=d;i<len;i++) if(c[i]>maxV){maxV=c[i];maxP=i;}
+  if(maxP<1) return -1;
+  let T=maxP;
+  if(T>0&&T<len-1){const x1=c[T-1],x2=c[T],x3=c[T+1];T=T+(x3-x1)/(2*(2*x2-x1-x3));}
+  return sr/T;
+}
+
+function freqToNoteInfo(freq){
+  if(freq<=0) return null;
+  const rawMidi=69+12*Math.log2(freq/440);
+  const roundedMidi=Math.round(rawMidi);
+  const name=ALL_NOTES[((roundedMidi%12)+12)%12]+(Math.floor(roundedMidi/12)-1);
+  return {
+    rawMidi,                       // 小数 MIDI：用于真实连续绘制
+    roundedMidi,                   // 四舍五入 MIDI：用于显示当前音名
+    cents:Math.round((rawMidi-roundedMidi)*100),
+    name
+  };
+}
+
+async function startRec(options={}){
+  if(isRec) return;
+  if(!options.silent) autoRecordingEnabled=true;
+  try{
+    const ctx=getCtx(); if(ctx.state==='suspended') await ctx.resume();
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    micSrc=ctx.createMediaStreamSource(micStream);
+    analyser=ctx.createAnalyser();
+    analyser.fftSize=4096;          // 更长窗口让低音区更稳，适合 C3 ~ A5 和大提琴音域
+    analyser.smoothingTimeConstant=0.18;
+    micSrc.connect(analyser); isRec=true;
+    document.getElementById('record-btn').classList.add('recording');
+    document.getElementById('rec-label').textContent='⏹ 停止';
+    const buf=new Float32Array(analyser.fftSize);
+    detectTimer=setInterval(()=>{
+      if(!isRec){clearInterval(detectTimer);return;}
+      analyser.getFloatTimeDomainData(buf);
+      const freq=autoCorrelate(buf,ctx.sampleRate);
+      // 先做宽泛频率过滤，再由 addRollPoint 按 C3 ~ A5 做最终音域过滤。
+      if(freq<60||freq>1500) return;
+      const info=freqToNoteInfo(freq);
+      if(!info) return;
+      // 实时文字在 addRollPoint 内按“靠近白键参考线”转换成数字简谱；
+      // 题目播放仍然只从 WHITE_KEYS 生成，因此不会播放升降号。
+      addRollPoint(info.rawMidi, info.roundedMidi, info.cents, info.name);
+    },PITCH_DETECT_MS);
+  }catch(e){
+    console.error(e); showMsg('⚠️ 无法获取麦克风','wrong-msg');
+  }
+}
+
+function stopRec(options={}){
+  const {manual=true,keepAuto=false}=options;
+  if(manual && !keepAuto) autoRecordingEnabled=false;
+  isRec=false;
+  if(detectTimer){clearInterval(detectTimer);detectTimer=null;}
+  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
+  if(micSrc){micSrc.disconnect();micSrc=null;} analyser=null;
+  document.getElementById('record-btn').classList.remove('recording');
+  document.getElementById('rec-label').textContent='🎤 唱音';
+}
+
+function maybeResumeRecording(){
+  // 自动恢复只发生在用户曾经主动开启过录音、当前没有播放且当前未录音时。
+  // 这样“重播/下一题”可以继续录音，而用户手动停止后不会被强行打开。
+  if(autoRecordingEnabled && !isRec && !isPlaying){
+    startRec({silent:true});
+  }
+}
+
+function switchPage(page){
+  const isHelp=page==='help';
+  document.body.classList.toggle('help-mode',isHelp);
+  document.getElementById('menu-practice').classList.toggle('active',!isHelp);
+  document.getElementById('menu-help').classList.toggle('active',isHelp);
+  if(isHelp){
+    clearPlaybackTimers();
+    if(isRec) stopRec({manual:true});
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer=null;
+    document.getElementById('toast').classList.remove('show');
+  }else{
+    initRoll();
+  }
+}
+
+// ════════════════════════════════════
+//  初始化
+// ════════════════════════════════════
+window.addEventListener('DOMContentLoaded',()=>{
+  buildPiano(); initRoll();
+  window.addEventListener('resize',()=>initRoll());
+  updateQuestionText();
+
+  document.getElementById('start-btn').addEventListener('click',async()=>{
+    await unlockAudio();
+    qNum=1;
+    startNewQuestion({autoplay:true});
+  });
+
+  document.getElementById('play-btn').addEventListener('click',()=>unlockAudio().then(()=>playSeq()));
+  document.getElementById('replay-btn').addEventListener('click',()=>unlockAudio().then(()=>playSeq()));
+  document.getElementById('next-btn').addEventListener('click',()=>unlockAudio().then(()=>nextQ()));
+  document.getElementById('note-count-select').addEventListener('change',()=>unlockAudio().then(()=>{
+    startNewQuestion({autoplay:true});
+  }));
+  document.getElementById('record-btn').addEventListener('click',()=>{ if(isRec) stopRec({manual:true}); else startRec(); });
+  document.getElementById('menu-practice').addEventListener('click',(e)=>{ e.preventDefault(); switchPage('practice'); });
+  document.getElementById('menu-help').addEventListener('click',(e)=>{ e.preventDefault(); switchPage('help'); });
+
+  window.addEventListener('keydown',(e)=>{
+    if(document.body.classList.contains('help-mode')) return;
+    if(shouldIgnoreKeyboardEvent(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key=e.key.toLowerCase();
+    if(/^[1-9]$/.test(e.key)){
+      e.preventDefault();
+      if(isSelectKeyboardEvent(e)) e.target.blur();
+      if(pressedDegreeKeys.has(e.key)) return;
+      if(pressedDegreeKeys.size>0) degreeChordMode=true;
+      pressedDegreeKeys.add(e.key);
+      handleDegreeKey(e.key);
+      return;
+    }
+    if(isSelectKeyboardEvent(e)) return;
+    if(COMPUTER_KEY_TO_NOTE[key]){ e.preventDefault(); handleComputerPianoKey(key); return; }
+  });
+  window.addEventListener('keyup',(e)=>{
+    const key=e.key.toLowerCase();
+    if(COMPUTER_KEY_TO_NOTE[key]) pressedComputerKeys.delete(key);
+    if(/^[1-9]$/.test(e.key)) pressedDegreeKeys.delete(e.key);
+  });
+});
+</script>
+
+
+<div data-trae-edit-ui="true"><div data-trae-edit-ui="true" class="trae-browser-inspect-highlight-tag"></div><div data-trae-edit-ui="true" class="trae-browser-inspect-highlight-tag"></div><div data-trae-edit-ui="true" class="trae-browser-inspect-highlight-box"></div><div data-trae-edit-ui="true" class="trae-browser-inspect-highlight-box trae-browser-inspect-select-highlight-box"></div><div data-trae-edit-ui="true" class="trae-add-to-chat-card trae-browser-inspect-select-button" style="display: none;"><div data-trae-edit-ui="true" class="trae-add-to-chat-content"><div data-trae-edit-ui="true" class="trae-buttons-view"><button data-trae-edit-ui="true" type="button" class="trae-action-button"><span data-trae-edit-ui="true" class="trae-action-button-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <path d="M14.3332 8.0013C14.3332 11.3346 11.8702 13.3346 7.99984 13.3346C6.8331 13.3346 5.60267 13.2116 4.56857 12.668C4.56857 12.668 3.07391 13.7639 1.6665 13.0972C2.70858 11.7228 2.44754 10.7933 2.38257 10.6161C2.37481 10.595 2.36622 10.576 2.35754 10.5552C2.26265 10.3277 1.6665 8.86419 1.6665 8.0013C1.6665 4.66797 4.12947 2.66797 7.99984 2.66797" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"></path>
+    <path d="M5.99951 7.41797C6.32157 7.41797 6.58332 7.67896 6.5835 8.00098C6.5835 8.32314 6.32168 8.58496 5.99951 8.58496C5.6775 8.58479 5.4165 8.32303 5.4165 8.00098C5.41668 7.67907 5.6776 7.41814 5.99951 7.41797ZM9.99951 7.41797C10.3216 7.41797 10.5833 7.67896 10.5835 8.00098C10.5835 8.32314 10.3217 8.58496 9.99951 8.58496C9.6775 8.58479 9.4165 8.32303 9.4165 8.00098C9.41668 7.67907 9.6776 7.41814 9.99951 7.41797Z" fill="currentColor" stroke="currentColor" stroke-width="0.5" stroke-linecap="square"></path>
+    <path d="M15.001 4L13 3L12 1L11 3L9 4L11 5L12 7L13 5L15.001 4Z" fill="currentColor"></path>
+  </svg></span><span data-trae-edit-ui="true" class="trae-action-button-title" data-i18n="commentToChat">添加评论到对话</span><span data-trae-edit-ui="true" class="trae-action-button-shortcut"><span data-trae-edit-ui="true" class="trae-shortcut-container"><span data-trae-edit-ui="true" class="trae-shortcut-key">Ctrl</span><span data-trae-edit-ui="true" class="trae-shortcut-key">J</span></span></span></button><div data-trae-edit-ui="true" class="trae-add-to-chat-divider"></div><button data-trae-edit-ui="true" type="button" class="trae-action-button"><span data-trae-edit-ui="true" class="trae-action-button-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <path d="M14.3333 8.0013C14.3333 4.66797 11.8703 2.66797 7.99996 2.66797C4.12959 2.66797 1.66663 4.66797 1.66663 8.0013C1.66663 8.86419 2.26277 10.3277 2.35767 10.5552C2.36634 10.576 2.37493 10.595 2.38269 10.6161C2.44766 10.7933 2.7087 11.7228 1.66663 13.0972C3.07403 13.7639 4.5687 12.668 4.5687 12.668C5.60279 13.2116 6.83323 13.3346 7.99996 13.3346C11.8703 13.3346 14.3333 11.3346 14.3333 8.0013Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"></path>
+    <path d="M4.99963 7.41797C5.32169 7.41797 5.58344 7.67896 5.58362 8.00098C5.58362 8.32314 5.3218 8.58496 4.99963 8.58496C4.67762 8.58479 4.41663 8.32303 4.41663 8.00098C4.4168 7.67907 4.67773 7.41814 4.99963 7.41797ZM7.99963 7.41797C8.32169 7.41797 8.58344 7.67896 8.58362 8.00098C8.58362 8.32314 8.3218 8.58496 7.99963 8.58496C7.67762 8.58479 7.41663 8.32303 7.41663 8.00098C7.4168 7.67907 7.67773 7.41814 7.99963 7.41797ZM10.9996 7.41797C11.3217 7.41797 11.5834 7.67896 11.5836 8.00098C11.5836 8.32314 11.3218 8.58496 10.9996 8.58496C10.6776 8.58479 10.4166 8.32303 10.4166 8.00098C10.4168 7.67907 10.6777 7.41814 10.9996 7.41797Z" fill="currentColor" stroke="currentColor" stroke-width="0.5" stroke-linecap="square"></path>
+  </svg></span><span data-trae-edit-ui="true" class="trae-action-button-title" data-i18n="addToChat">添加到对话</span><span data-trae-edit-ui="true" class="trae-action-button-shortcut"><span data-trae-edit-ui="true" class="trae-shortcut-container"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none">
+    <path d="M9.5 3V6.5C9.5 7.05228 9.05228 7.5 8.5 7.5H3M3 7.5L5 5.5M3 7.5L5 9.5" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg></span></span></button></div></div></div><div data-trae-edit-ui="true" class="trae-browser-inspect-overlay" style="display: none;"></div></div><div data-trae-edit-ui="true" class="trae-add-to-chat-card" style="display: none; position: fixed; z-index: 1400;"><div data-trae-edit-ui="true" class="trae-add-to-chat-content"><div data-trae-edit-ui="true" class="trae-buttons-view"><button data-trae-edit-ui="true" type="button" class="trae-action-button"><span data-trae-edit-ui="true" class="trae-action-button-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <path d="M14.3332 8.0013C14.3332 11.3346 11.8702 13.3346 7.99984 13.3346C6.8331 13.3346 5.60267 13.2116 4.56857 12.668C4.56857 12.668 3.07391 13.7639 1.6665 13.0972C2.70858 11.7228 2.44754 10.7933 2.38257 10.6161C2.37481 10.595 2.36622 10.576 2.35754 10.5552C2.26265 10.3277 1.6665 8.86419 1.6665 8.0013C1.6665 4.66797 4.12947 2.66797 7.99984 2.66797" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"></path>
+    <path d="M5.99951 7.41797C6.32157 7.41797 6.58332 7.67896 6.5835 8.00098C6.5835 8.32314 6.32168 8.58496 5.99951 8.58496C5.6775 8.58479 5.4165 8.32303 5.4165 8.00098C5.41668 7.67907 5.6776 7.41814 5.99951 7.41797ZM9.99951 7.41797C10.3216 7.41797 10.5833 7.67896 10.5835 8.00098C10.5835 8.32314 10.3217 8.58496 9.99951 8.58496C9.6775 8.58479 9.4165 8.32303 9.4165 8.00098C9.41668 7.67907 9.6776 7.41814 9.99951 7.41797Z" fill="currentColor" stroke="currentColor" stroke-width="0.5" stroke-linecap="square"></path>
+    <path d="M15.001 4L13 3L12 1L11 3L9 4L11 5L12 7L13 5L15.001 4Z" fill="currentColor"></path>
+  </svg></span><span data-trae-edit-ui="true" class="trae-action-button-title" data-i18n="commentToChat">添加评论到对话</span><span data-trae-edit-ui="true" class="trae-action-button-shortcut"><span data-trae-edit-ui="true" class="trae-shortcut-container"><span data-trae-edit-ui="true" class="trae-shortcut-key">Ctrl</span><span data-trae-edit-ui="true" class="trae-shortcut-key">J</span></span></span></button><div data-trae-edit-ui="true" class="trae-add-to-chat-divider"></div><button data-trae-edit-ui="true" type="button" class="trae-action-button"><span data-trae-edit-ui="true" class="trae-action-button-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <path d="M14.3333 8.0013C14.3333 4.66797 11.8703 2.66797 7.99996 2.66797C4.12959 2.66797 1.66663 4.66797 1.66663 8.0013C1.66663 8.86419 2.26277 10.3277 2.35767 10.5552C2.36634 10.576 2.37493 10.595 2.38269 10.6161C2.44766 10.7933 2.7087 11.7228 1.66663 13.0972C3.07403 13.7639 4.5687 12.668 4.5687 12.668C5.60279 13.2116 6.83323 13.3346 7.99996 13.3346C11.8703 13.3346 14.3333 11.3346 14.3333 8.0013Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"></path>
+    <path d="M4.99963 7.41797C5.32169 7.41797 5.58344 7.67896 5.58362 8.00098C5.58362 8.32314 5.3218 8.58496 4.99963 8.58496C4.67762 8.58479 4.41663 8.32303 4.41663 8.00098C4.4168 7.67907 4.67773 7.41814 4.99963 7.41797ZM7.99963 7.41797C8.32169 7.41797 8.58344 7.67896 8.58362 8.00098C8.58362 8.32314 8.3218 8.58496 7.99963 8.58496C7.67762 8.58479 7.41663 8.32303 7.41663 8.00098C7.4168 7.67907 7.67773 7.41814 7.99963 7.41797ZM10.9996 7.41797C11.3217 7.41797 11.5834 7.67896 11.5836 8.00098C11.5836 8.32314 11.3218 8.58496 10.9996 8.58496C10.6776 8.58479 10.4166 8.32303 10.4166 8.00098C10.4168 7.67907 10.6777 7.41814 10.9996 7.41797Z" fill="currentColor" stroke="currentColor" stroke-width="0.5" stroke-linecap="square"></path>
+  </svg></span><span data-trae-edit-ui="true" class="trae-action-button-title" data-i18n="addToChat">添加到对话</span><span data-trae-edit-ui="true" class="trae-action-button-shortcut"><span data-trae-edit-ui="true" class="trae-shortcut-container"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none">
+    <path d="M9.5 3V6.5C9.5 7.05228 9.05228 7.5 8.5 7.5H3M3 7.5L5 5.5M3 7.5L5 9.5" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg></span></span></button></div></div></div></body></html>
